@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111827">
+<title>VideoMagic AI — prototip</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#151d32;--muted:#a9b4cc;--accent:#8b5cf6;--accent2:#22d3ee}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(160deg,#111827,#090d19 65%);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#f8fafc;min-height:100vh}
+main{width:min(720px,100%);margin:auto;padding:22px 16px 40px}
+header{display:flex;align-items:center;gap:12px;margin:8px 0 22px}
+.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:grid;place-items:center;font-size:25px}
+h1{font-size:23px;margin:0}header p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.card{background:rgba(21,29,50,.94);border:1px solid #29344f;border-radius:18px;padding:17px;margin:14px 0}
+h2{font-size:16px;margin:0 0 12px}
+label{display:block;color:#d5def0;font-size:13px;margin:12px 0 6px}
+input[type=text],textarea,select{width:100%;border:1px solid #34415f;border-radius:11px;padding:12px;background:#0d1426;color:white;font:inherit}
+textarea{min-height:75px;resize:vertical}
+input[type=file]{width:100%;font-size:13px;color:var(--muted)}
+button{border:0;border-radius:12px;padding:13px 16px;font-weight:700;font-size:15px;color:white;background:linear-gradient(100deg,#7c3aed,#2563eb);width:100%;margin-top:14px}
+button:disabled{opacity:.5}
+.preview{aspect-ratio:9/16;max-height:360px;background:#05070d;border:1px dashed #465574;border-radius:15px;display:grid;place-items:center;overflow:hidden;color:var(--muted);text-align:center;padding:12px}
+.preview canvas{height:100%;max-width:100%;object-fit:contain}
+.small{font-size:12px;color:var(--muted);line-height:1.5}
+#status{margin-top:12px;font-size:13px;color:#c4b5fd;min-height:20px}
+a{color:#67e8f9}footer{text-align:center;color:#71809e;font-size:12px;margin-top:22px}
+</style>
+</head>
+<body>
+<main>
+<header><div class="logo">🎬</div><div><h1>VideoMagic AI</h1><p>Prototip mobil · Studio de clipuri</p></div></header>
+<section class="card">
+<h2>1. Alege fotografiile</h2>
+<label for="photos">Fotografii pentru videoclip</label>
+<input id="photos" type="file" accept="image/*" multiple>
+<p class="small">Alege fotografii din telefon. Prototipul le transformă într-un slideshow cu durata totală aleasă mai jos.</p>
+<div id="preview" class="preview">Previzualizarea clipului<br><span class="small">Fotografiile vor apărea aici după creare.</span></div>
+</section>
+<section class="card">
+<h2>2. Personalizează clipul</h2>
+<label for="caption">Text afișat pe videoclip</label>
+<textarea id="caption" placeholder="Scrie titlul sau mesajul clipului..."></textarea>
+<label for="duration">Durata totală a videoclipului</label>
+<select id="duration"><option value="10">10 secunde</option><option value="15">15 secunde</option><option value="30" selected>30 de secunde</option></select>
+<label for="music">Muzică (opțional)</label>
+<input id="music" type="file" accept="audio/*">
+<p class="small">Folosește doar muzică pe care ai dreptul să o utilizezi. Sunetul poate să nu fie inclus pe unele browsere mobile.</p>
+<button id="make">Creează videoclipul</button>
+<div id="status" role="status"></div>
+</section>
+
+<section class="card">
+<h2>✨ Text → Video (mod demonstrativ)</h2>
+<label for="prompt">Descrie videoclipul de 30 de secunde</label>
+<textarea id="prompt" placeholder="Ex.: Un oraș futurist noaptea, cu mașini zburătoare și lumini neon..."></textarea>
+<p class="small">Acest prototip creează o animație grafică originală pornind de la textul tău. Nu este încă un motor AI care generează imagini realiste.</p>
+<button id="textMake">Generează animația de 30 secunde</button>
+<div id="textStatus" role="status" class="small"></div>
+<a id="textDownload" hidden download="videomagic-text-video.webm">Descarcă animația video</a>
+</section>
+<section class="card">
+<h2>4. Salvează videoclipul</h2>
+<p class="small">După procesare, apasă butonul de mai jos pentru a descărca fișierul video.</p>
+<a id="download" hidden download="videomagic-clip.webm">Descarcă videoclipul</a>
+</section>
+<footer>VideoMagic AI · prototip local, fără cont și fără abonament</footer>
+</main>
+<script>
+const photos=document.getElementById('photos'), preview=document.getElementById('preview'), make=document.getElementById('make'), status=document.getElementById('status'), download=document.getElementById('download');
+let chosen=[];
+photos.addEventListener('change',()=>{
+ chosen=[...photos.files].filter(f=>f.type.startsWith('image/'));
+ preview.innerHTML='';
+ if(!chosen.length){preview.textContent='Nu ai ales fotografii.';return;}
+ const img=document.createElement('img');img.src=URL.createObjectURL(chosen[0]);img.style.maxWidth='100%';img.style.maxHeight='100%';img.style.objectFit='contain';preview.append(img);
+ status.textContent=chosen.length+' fotografii selectate.';
+});
+make.addEventListener('click',async()=>{
+ if(!chosen.length){status.textContent='Alege cel puțin o fotografie mai întâi.';return;}
+ if(!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream){status.textContent='Browserul nu acceptă export video. Încearcă Chrome actualizat.';return;}
+ make.disabled=true;download.hidden=true;status.textContent='Se pregătește videoclipul...';
+ const canvas=document.createElement('canvas');canvas.width=720;canvas.height=1280;
+ const ctx=canvas.getContext('2d');const stream=canvas.captureStream(30);
+ let recorder;
+ const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+ try{
+  recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
+  const chunks=[];recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+  const done=new Promise(resolve=>recorder.onstop=()=>resolve(new Blob(chunks,{type:recorder.mimeType||'video/webm'})));
+  recorder.start();
+  const seconds=(Number(document.getElementById('duration').value)*1000)/chosen.length;
+  const message=document.getElementById('caption').value.trim();
+  for(let i=0;i<chosen.length;i++){
+   status.textContent='Se procesează fotografia '+(i+1)+' din '+chosen.length+'...';
+   const img=await loadImage(chosen[i]);
+   const start=performance.now();
+   await new Promise(resolve=>{
+    function frame(now){
+     const scale=Math.max(canvas.width/img.width,canvas.height/img.height);
+     const w=img.width*scale,h=img.height*scale;
+     ctx.fillStyle='#05070d';ctx.fillRect(0,0,canvas.width,canvas.height);
+     ctx.drawImage(img,(canvas.width-w)/2,(canvas.height-h)/2,w,h);
+     if(message){
+      const maxWidth=canvas.width-72;let size=48;ctx.font='700 '+size+'px system-ui';
+      while(ctx.measureText(message).width>maxWidth&&size>22){size-=2;ctx.font='700 '+size+'px system-ui';}
+      const lines=wrapText(ctx,message,maxWidth);const lineH=size*1.25;const boxH=lines.length*lineH+38;const y=canvas.height-120-boxH;
+      ctx.fillStyle='rgba(0,0,0,.58)';roundRect(ctx,26,y,canvas.width-52,boxH,18);ctx.fill();
+      ctx.fillStyle='white';ctx.textAlign='center';ctx.textBaseline='middle';
+      lines.forEach((line,j)=>ctx.fillText(line,canvas.width/2,y+19+lineH*(j+.5)));
+     }
+     if(now-start<seconds)requestAnimationFrame(frame);else resolve();
+    }requestAnimationFrame(frame);
+   });
+  }
+  recorder.stop();const blob=await done;const url=URL.createObjectURL(blob);download.href=url;download.hidden=false;download.textContent='Descarcă videoclipul ('+(blob.size/1024/1024).toFixed(1)+' MB)';
+  status.textContent='Gata! Videoclipul a fost creat.';
+ }catch(err){status.textContent='Nu am putut crea clipul: '+err.message;}
+ finally{make.disabled=false;stream.getTracks().forEach(t=>t.stop());}
+});
+function loadImage(file){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=reject;img.src=URL.createObjectURL(file);});}
+function wrapText(ctx,text,max){const words=text.split(/\s+/),lines=[];let line='';for(const word of words){const test=line?line+' '+word:word;if(ctx.measureText(test).width>max&&line){lines.push(line);line=word;}else line=test;}if(line)lines.push(line);return lines.slice(0,4);}
+function roundRect(ctx,x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+
+const textMake=document.getElementById('textMake');
+const textStatus=document.getElementById('textStatus');
+const textDownload=document.getElementById('textDownload');
+textMake.addEventListener('click',async()=>{
+ const prompt=document.getElementById('prompt').value.trim();
+ if(!prompt){textStatus.textContent='Scrie mai întâi o descriere a videoclipului.';return;}
+ if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){textStatus.textContent='Browserul nu acceptă export video. Încearcă Chrome actualizat.';return;}
+ textMake.disabled=true;textDownload.hidden=true;textStatus.textContent='Se creează animația...';
+ const c=document.createElement('canvas');c.width=720;c.height=1280;const x=c.getContext('2d');
+ const stream=c.captureStream(30);const mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+ const rec=new MediaRecorder(stream,mime?{mimeType:mime}:undefined),chunks=[];
+ rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+ const finished=new Promise(resolve=>rec.onstop=()=>resolve(new Blob(chunks,{type:rec.mimeType||'video/webm'})));
+ const words=prompt.split(/\s+/);let title=words.join(' ');if(title.length>100)title=title.slice(0,97)+'...';
+ rec.start();const start=performance.now(),duration=30000;
+ await new Promise(resolve=>{
+  function draw(now){
+   const t=Math.min((now-start)/1000,30),phase=Math.floor(t/10);
+   const palettes=[['#10143d','#6d28d9','#22d3ee'],['#082f49','#0e7490','#a5f3fc'],['#3b0764','#be185d','#f0abfc']];
+   const colors=palettes[phase%3],g=x.createLinearGradient(0,0,720,1280);
+   g.addColorStop(0,colors[0]);g.addColorStop(.55,colors[1]);g.addColorStop(1,'#080b18');
+   x.fillStyle=g;x.fillRect(0,0,720,1280);
+   for(let i=0;i<32;i++){
+    const px=(i*137+Math.sin(t*.7+i)*55+720)%720,py=(i*191-t*(25+i%5)*5+1280*4)%1280;
+    x.fillStyle='rgba(255,255,255,'+(.2+(i%4)*.12)+')';x.beginPath();x.arc(px,py,2+i%3,0,Math.PI*2);x.fill();
+   }
+   const cx=360+Math.sin(t*.55)*100,cy=430+Math.cos(t*.7)*65;
+   x.save();x.translate(cx,cy);x.rotate(Math.sin(t*.4)*.15);
+   x.shadowBlur=45;x.shadowColor=colors[2];x.fillStyle='rgba(255,255,255,.13)';
+   x.beginPath();x.roundRect(-155,-155,310,310,55);x.fill();
+   x.strokeStyle=colors[2];x.lineWidth=5;x.stroke();
+   x.font='100px system-ui';x.textAlign='center';x.textBaseline='middle';x.fillText(['✦','◈','✧'][phase],0,0);x.restore();
+   x.fillStyle='rgba(0,0,0,.32)';x.beginPath();x.roundRect(42,790,636,300,28);x.fill();
+   x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';
+   x.font='700 36px system-ui';x.fillText('VIDEOMAGIC AI',360,850);
+   x.font='500 29px system-ui';
+   const lines=wrapText(x,title,560).slice(0,4);lines.forEach((line,i)=>x.fillText(line,360,925+i*43));
+   x.fillStyle='rgba(255,255,255,.7)';x.font='20px system-ui';x.fillText('SCENA '+(phase+1)+' / 3',360,1040);
+   x.fillStyle='rgba(255,255,255,.25)';x.fillRect(70,1160,580,7);x.fillStyle='#fff';x.fillRect(70,1160,580*t/30,7);
+   if(t<30)requestAnimationFrame(draw);else resolve();
+  }requestAnimationFrame(draw);
+ });
+ rec.stop();const blob=await finished;const url=URL.createObjectURL(blob);
+ textDownload.href=url;textDownload.hidden=false;textStatus.textContent='Animația de 30 de secunde este gata! Format WebM.';
+ stream.getTracks().forEach(track=>track.stop());textMake.disabled=false;
+});
+
+</script>
+</body></html>
